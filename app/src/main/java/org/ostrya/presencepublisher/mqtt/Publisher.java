@@ -2,6 +2,10 @@ package org.ostrya.presencepublisher.mqtt;
 
 import static org.ostrya.presencepublisher.log.FormatArgs.args;
 import static org.ostrya.presencepublisher.mqtt.message.Message.messagesForTopic;
+import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.BOTH;
+import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.DELIVERY_METHOD;
+import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.MQTT;
+import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.WEBHOOK;
 import static org.ostrya.presencepublisher.preference.message.MessageCategorySupport.MESSAGE_CONFIG_PREFIX;
 import static org.ostrya.presencepublisher.preference.message.MessageCategorySupport.MESSAGE_LIST;
 import static org.ostrya.presencepublisher.preference.message.MessageFormatPreference.MESSAGE_FORMAT_SETTING;
@@ -22,6 +26,7 @@ import org.ostrya.presencepublisher.mqtt.message.MessageFormat;
 import org.ostrya.presencepublisher.mqtt.message.MessageItem;
 import org.ostrya.presencepublisher.notification.NotificationFactory;
 import org.ostrya.presencepublisher.preference.message.MessageConfiguration;
+import org.ostrya.presencepublisher.webhook.WebhookService;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,6 +39,7 @@ public class Publisher {
     private final NotificationFactory notificationFactory;
     private final SharedPreferences sharedPreferences;
     private final MqttService mqttService;
+    private final WebhookService webhookService;
 
     public Publisher(Context context) {
         Context applicationContext = context.getApplicationContext();
@@ -41,18 +47,23 @@ public class Publisher {
         notificationFactory = new NotificationFactory(applicationContext);
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(applicationContext);
         mqttService = new MqttService(applicationContext);
+        webhookService = new WebhookService(applicationContext);
     }
 
     @VisibleForTesting
-    Publisher(
-            MessageContextProvider messageContextProvider,
-            NotificationFactory notificationFactory,
-            SharedPreferences sharedPreferences,
-            MqttService mqttService) {
+    Publisher(MessageContextProvider messageContextProvider, NotificationFactory notificationFactory,
+            SharedPreferences sharedPreferences, MqttService mqttService) {
+        this(messageContextProvider, notificationFactory, sharedPreferences, mqttService, null);
+    }
+
+    @VisibleForTesting
+    Publisher(MessageContextProvider messageContextProvider, NotificationFactory notificationFactory,
+            SharedPreferences sharedPreferences, MqttService mqttService, WebhookService webhookService) {
         this.messageContextProvider = messageContextProvider;
         this.notificationFactory = notificationFactory;
         this.sharedPreferences = sharedPreferences;
         this.mqttService = mqttService;
+        this.webhookService = webhookService;
     }
 
     public boolean publish() {
@@ -61,48 +72,64 @@ public class Publisher {
         long estimatedNextTimestamp = messageContext.getEstimatedNextTimestamp();
         sharedPreferences.edit().putLong(NEXT_SCHEDULE, estimatedNextTimestamp).apply();
         List<Message> messages = getMessagesToSend(messageContext);
-        if (!messages.isEmpty()) {
-            DatabaseLogger.d(TAG, "Sending messages");
+        if (messages.isEmpty()) return true;
+
+        String method = sharedPreferences.getString(DELIVERY_METHOD, MQTT);
+        if (method == null) method = MQTT;
+        boolean success = true;
+        if (MQTT.equals(method) || BOTH.equals(method)) {
             try {
                 mqttService.sendMessages(messages);
             } catch (Exception e) {
-                DatabaseLogger.w(TAG, "Error while sending messages: %s", args(messages), e);
-                DatabaseLogger.logMessageError("Failed to send messages: " + e.getMessage());
-                return false;
+                DatabaseLogger.w(TAG, "Error while sending MQTT messages: %s", args(messages), e);
+                DatabaseLogger.logMessageError("Failed to send MQTT messages: " + e.getMessage());
+                success = false;
             }
+        }
+        if (WEBHOOK.equals(method) || BOTH.equals(method)) {
+            try {
+                if (webhookService == null) throw new IllegalStateException("Webhook delivery is unavailable");
+                webhookService.sendMessages(messages);
+            } catch (Exception e) {
+                DatabaseLogger.w(TAG, "Error while sending webhook messages: %s", args(messages), e);
+                DatabaseLogger.logMessageError("Failed to send webhook messages: " + e.getMessage());
+                success = false;
+            }
+        }
+        if (!MQTT.equals(method) && !WEBHOOK.equals(method) && !BOTH.equals(method)) {
+            DatabaseLogger.w(TAG, "Unknown delivery method '%s'; using MQTT", args(method));
+            try {
+                mqttService.sendMessages(messages);
+            } catch (Exception e) {
+                DatabaseLogger.w(TAG, "Error while sending MQTT messages: %s", args(messages), e);
+                DatabaseLogger.logMessageError("Failed to send MQTT messages: " + e.getMessage());
+                success = false;
+            }
+        }
+        if (success) {
             sharedPreferences.edit().putLong(LAST_SUCCESS, currentTimestamp).apply();
             notificationFactory.updateStatusNotification(currentTimestamp, estimatedNextTimestamp);
         }
-        return true;
+        return success;
     }
 
     private List<Message> getMessagesToSend(MessageContext messageContext) {
         List<Message> messages = new ArrayList<>();
-        MessageFormat messageFormat =
-                MessageFormat.fromStringOrDefault(
-                        sharedPreferences.getString(MESSAGE_FORMAT_SETTING, null),
-                        MessageFormat.PLAINTEXT);
-        for (String messageConfigName :
-                sharedPreferences.getStringSet(MESSAGE_LIST, Collections.emptySet())) {
-            MessageConfiguration messageConfiguration =
-                    MessageConfiguration.fromRawValue(
-                            sharedPreferences.getString(
-                                    MESSAGE_CONFIG_PREFIX + messageConfigName, null));
+        MessageFormat messageFormat = MessageFormat.fromStringOrDefault(
+                sharedPreferences.getString(MESSAGE_FORMAT_SETTING, null), MessageFormat.PLAINTEXT);
+        for (String messageConfigName : sharedPreferences.getStringSet(MESSAGE_LIST, Collections.emptySet())) {
+            MessageConfiguration messageConfiguration = MessageConfiguration.fromRawValue(
+                    sharedPreferences.getString(MESSAGE_CONFIG_PREFIX + messageConfigName, null));
             if (messageConfiguration == null) {
-                DatabaseLogger.w(
-                        TAG,
-                        "No valid message configuration for config '%s'",
-                        args(messageConfigName));
-            } else {
-                Message.MessageBuilder builder = messagesForTopic(messageConfiguration.getTopic());
-                boolean valid = true;
-                for (MessageItem item : messageConfiguration.getItems()) {
-                    valid = valid && item.apply(messageContext, builder);
-                }
-                if (valid) {
-                    messages.addAll(builder.build(messageFormat));
-                }
+                DatabaseLogger.w(TAG, "No valid message configuration for config '%s'", args(messageConfigName));
+                continue;
             }
+            Message.MessageBuilder builder = messagesForTopic(messageConfiguration.getTopic());
+            boolean valid = true;
+            for (MessageItem item : messageConfiguration.getItems()) {
+                valid = valid && item.apply(messageContext, builder);
+            }
+            if (valid) messages.addAll(builder.build(messageFormat));
         }
         return Collections.unmodifiableList(messages);
     }

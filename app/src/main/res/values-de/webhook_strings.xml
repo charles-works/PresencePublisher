@@ -1,0 +1,24 @@
+<resources>
+    <string name="delivery_category_title">Übertragung</string>
+    <string name="delivery_method_title">Nachrichten senden über</string>
+    <string name="delivery_method_summary">MQTT, Webhook oder beides auswählen.</string>
+    <string name="delivery_mqtt">MQTT</string>
+    <string name="delivery_webhook">Webhook / HTTP</string>
+    <string name="delivery_both">MQTT und Webhook</string>
+    <string name="mqtt_category_title">MQTT</string>
+    <string name="webhook_category_title">Webhook / HTTP</string>
+    <string name="webhook_url_title">Webhook-URL</string>
+    <string name="webhook_url_summary" formatted="true">HTTP(S)-Endpunkt%nAktueller Wert: %1$s</string>
+    <string name="webhook_authentication_title">Authentifizierung</string>
+    <string name="webhook_authentication_summary">Authentifizierungsmethode für den Webhook</string>
+    <string name="webhook_auth_none">Keine</string>
+    <string name="webhook_auth_bearer">Bearer-Token</string>
+    <string name="webhook_auth_basic">Basic-Authentifizierung</string>
+    <string name="webhook_bearer_token_title">Bearer-Token</string>
+    <string name="webhook_basic_username_title">Basic-Authentifizierungsbenutzername</string>
+    <string name="webhook_basic_password_title">Basic-Authentifizierungspasswort</string>
+    <string name="webhook_secret_summary" formatted="true">Sicher gespeichert%nAktueller Wert: %1$s</string>
+    <string name="webhook_headers_title">Benutzerdefinierte HTTP-Header</string>
+    <string name="webhook_headers_dialog_message">Einen Header pro Zeile im Format Name: Wert eingeben.</string>
+    <string name="webhook_value_configured">konfiguriert</string>
+</resources>

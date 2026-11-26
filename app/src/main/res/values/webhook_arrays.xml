@@ -1,0 +1,22 @@
+<resources>
+    <string-array name="delivery_method_entries">
+        <item>@string/delivery_mqtt</item>
+        <item>@string/delivery_webhook</item>
+        <item>@string/delivery_both</item>
+    </string-array>
+    <string-array name="delivery_method_values" translatable="false">
+        <item>MQTT</item>
+        <item>WEBHOOK</item>
+        <item>BOTH</item>
+    </string-array>
+    <string-array name="webhook_authentication_entries">
+        <item>@string/webhook_auth_none</item>
+        <item>@string/webhook_auth_bearer</item>
+        <item>@string/webhook_auth_basic</item>
+    </string-array>
+    <string-array name="webhook_authentication_values" translatable="false">
+        <item>NONE</item>
+        <item>BEARER</item>
+        <item>BASIC</item>
+    </string-array>
+</resources>
