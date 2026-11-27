@@ -1,10 +1,10 @@
 package org.ostrya.presencepublisher.webhook;
 
-import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.BEARER_TOKEN;
-import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.BASIC_PASSWORD;
-import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.BASIC_USERNAME;
-import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.CUSTOM_HEADERS;
-import static org.ostrya.presencepublisher.preference.delivery.DeliveryMethodPreference.WEBHOOK_URL;
+import static org.ostrya.presencepublisher.preference.delivery.WebhookCredentialPreference.BEARER_TOKEN;
+import static org.ostrya.presencepublisher.preference.delivery.WebhookCredentialPreference.BASIC_PASSWORD;
+import static org.ostrya.presencepublisher.preference.delivery.WebhookCredentialPreference.BASIC_USERNAME;
+import static org.ostrya.presencepublisher.preference.delivery.WebhookCredentialPreference.CUSTOM_HEADERS;
+import static org.ostrya.presencepublisher.preference.delivery.WebhookUrlPreference.WEBHOOK_URL;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -18,12 +18,10 @@ import org.ostrya.presencepublisher.device.DevicePreferences;
 import org.ostrya.presencepublisher.log.DatabaseLogger;
 import org.ostrya.presencepublisher.mqtt.message.Message;
 
-import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
