@@ -1,6 +1,7 @@
 package org.ostrya.presencepublisher.preference.delivery;
 
 import android.content.Context;
+import android.text.InputType;
 
 import androidx.annotation.Nullable;
 
@@ -15,7 +16,8 @@ public class WebhookUrlPreference extends TextPreferenceBase {
     public WebhookUrlPreference(Context context) {
         super(context, WEBHOOK_URL, WebhookUrlPreference::isValidUrl,
                 R.string.webhook_url_title, R.string.webhook_url_summary);
-        setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        setOnBindEditTextListener(editText -> editText.setInputType(
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI));
     }
 
     private static boolean isValidUrl(Context context, @Nullable String key, String value) {
